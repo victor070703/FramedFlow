@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contador de Sequência · 12 fps</title>
+<style>
+  :root{
+    --bg:#0b0e14;
+    --bg2:#0f131c;
+    --card:#151a24;
+    --card2:#1b2230;
+    --border:#28303f;
+    --text:#e7ecf3;
+    --muted:#8b96a8;
+    --accent:#ff7a3d;
+    --accent2:#5ea0ff;
+    --good:#37d39b;
+    --radius:16px;
+    --shadow:0 10px 40px rgba(0,0,0,.45);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:radial-gradient(1200px 700px at 80% -10%,#19212f 0%,var(--bg) 55%) fixed;
+    color:var(--text);
+    line-height:1.45;
+    padding:28px 18px 60px;
+    -webkit-font-smoothing:antialiased;
+    /* Espaço para a titlebar do macOS */
+    padding-top: 48px;
+  }
+  .wrap{max-width:1080px;margin:0 auto}
+
+  header{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+  .logo{
+    width:46px;height:46px;border-radius:12px;flex:0 0 auto;
+    background:linear-gradient(135deg,var(--accent),#ff4d6d);
+    display:grid;place-items:center;font-size:24px;box-shadow:var(--shadow);
+  }
+  h1{font-size:22px;font-weight:700;letter-spacing:-.3px}
+  header p{color:var(--muted);font-size:13.5px}
+
+  .encoder-badge{
+    margin-left:auto;background:rgba(55,211,155,.1);border:1px solid rgba(55,211,155,.25);
+    color:var(--good);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700;
+    white-space:nowrap;
+  }
+  .encoder-badge.hw{ color:var(--good); border-color:rgba(55,211,155,.3); }
+  .encoder-badge.sw{ color:var(--muted); border-color:var(--border); }
+
+  .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;margin-top:24px}
+  @media (max-width:880px){.grid{grid-template-columns:1fr}}
+
+  .card{
+    background:linear-gradient(180deg,var(--card),var(--bg2));
+    border:1px solid var(--border);border-radius:var(--radius);
+    padding:20px;box-shadow:var(--shadow);
+  }
+  .card h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);margin-bottom:14px;font-weight:700}
+
+  .fps-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .fps-box{display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:8px 12px}
+  .fps-box label{color:var(--muted);font-size:13px;font-weight:600}
+  input[type=number]{
+    width:74px;background:transparent;border:none;color:var(--text);
+    font-size:20px;font-weight:700;text-align:center;outline:none;
+    font-variant-numeric:tabular-nums;
+  }
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{
+    background:var(--card2);border:1px solid var(--border);color:var(--muted);
+    padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;cursor:pointer;
+    transition:.15s;
+  }
+  .chip:hover{color:var(--text);border-color:#3a4456}
+  .chip.active{background:rgba(255,122,61,.16);border-color:var(--accent);color:var(--accent)}
+
+  .drop{
+    margin-top:16px;border:2px dashed var(--border);border-radius:14px;
+    padding:26px;text-align:center;cursor:pointer;transition:.18s;background:rgba(255,255,255,.012);
+  }
+  .drop:hover,.drop.over{border-color:var(--accent);background:rgba(255,122,61,.06)}
+  .drop .big{font-size:30px;margin-bottom:6px}
+  .drop .t{font-weight:600}
+  .drop .s{color:var(--muted);font-size:13px;margin-top:4px}
+  .drop button{
+    margin-top:14px;background:var(--accent);color:#1a0d06;border:none;
+    padding:9px 18px;border-radius:10px;font-weight:700;font-size:14px;cursor:pointer;
+  }
+  .drop button:hover{filter:brightness(1.07)}
+
+  .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:16px}
+  .stat{background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:14px}
+  .stat .v{font-size:30px;font-weight:800;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+  .stat .v small{font-size:15px;font-weight:600;color:var(--muted);margin-left:4px}
+  .stat .k{color:var(--muted);font-size:12.5px;margin-top:2px;font-weight:600}
+  .stat.accent .v{color:var(--accent)}
+  .stat.blue .v{color:var(--accent2)}
+
+  .hint{margin-top:14px;font-size:13px;color:var(--muted);background:rgba(94,160,255,.08);border:1px solid rgba(94,160,255,.18);border-radius:10px;padding:10px 12px}
+  .hint b{color:var(--text)}
+
+  .stage{
+    position:relative;width:100%;max-width:340px;margin:0 auto;aspect-ratio:2/3;background:
+      repeating-conic-gradient(#10141d 0 25%,#0c1017 0 50%) 0 0/22px 22px;
+    border:1px solid var(--border);border-radius:12px;overflow:hidden;display:grid;place-items:center;
+  }
+  .stage img{width:100%;height:100%;object-fit:cover;background:#000;display:none}
+  .stage .empty{color:var(--muted);text-align:center;font-size:14px;padding:20px}
+  .badge{
+    position:absolute;top:10px;left:10px;background:rgba(0,0,0,.6);backdrop-filter:blur(6px);
+    border:1px solid var(--border);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;
+    font-variant-numeric:tabular-nums;
+  }
+  .badge .sep{color:var(--muted);font-weight:500;margin:0 3px}
+  .badge.time{left:auto;right:10px;color:var(--accent2)}
+
+  .scrub{width:100%;margin:14px 0 4px;-webkit-appearance:none;height:6px;border-radius:6px;
+    background:var(--card2);outline:none;cursor:pointer}
+  .scrub::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;
+    background:var(--accent);border:3px solid #1a0d06;cursor:pointer}
+
+  .controls{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
+  .btn{
+    background:var(--card2);border:1px solid var(--border);color:var(--text);
+    width:44px;height:44px;border-radius:11px;font-size:17px;cursor:pointer;display:grid;place-items:center;transition:.15s;
+  }
+  .btn:hover{border-color:#3a4456;background:#222b3b}
+  .btn.play{background:var(--accent);color:#1a0d06;border-color:transparent;width:54px;height:54px;font-size:20px}
+  .btn.play:hover{filter:brightness(1.07)}
+  .btn.on{border-color:var(--accent2);color:var(--accent2)}
+  .ctrl-spacer{flex:1}
+  .now{font-variant-numeric:tabular-nums;font-weight:700;font-size:15px}
+  .now span{color:var(--muted);font-weight:600}
+
+  .save-btn{
+    margin-top:14px;width:100%;border:none;border-radius:11px;padding:13px;
+    background:linear-gradient(135deg,var(--accent),#ff4d6d);color:#1a0d06;
+    font-weight:800;font-size:15px;cursor:pointer;transition:.15s;
+    display:flex;align-items:center;justify-content:center;gap:8px;
+  }
+  .save-btn:hover{filter:brightness(1.07)}
+  .save-btn:disabled{opacity:.5;cursor:default;filter:none}
+
+  /* Barra de progresso do export */
+  .progress-wrap{margin-top:10px;display:none}
+  .progress-wrap.visible{display:block}
+  .progress-bar-bg{height:6px;background:var(--card2);border-radius:6px;overflow:hidden}
+  .progress-bar-fill{height:100%;background:var(--accent);border-radius:6px;transition:width .2s}
+  .save-status{text-align:center;color:var(--muted);font-size:12.5px;margin-top:9px;min-height:16px}
+
+  .opt-row{display:flex;align-items:center;gap:10px;margin-top:12px}
+  .opt-lab{color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;min-width:74px}
+  .seg{flex:1;display:flex;gap:3px;background:var(--card2);border:1px solid var(--border);border-radius:11px;padding:3px}
+  .seg-btn{flex:1;border:none;background:transparent;color:var(--muted);font-weight:700;font-size:13.5px;padding:8px;border-radius:8px;cursor:pointer;transition:.15s}
+  .seg-btn:hover{color:var(--text)}
+  .seg-btn.active{background:var(--accent);color:#1a0d06}
+  .res-sel{flex:1;background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:11px;padding:9px 12px;font-weight:700;font-size:13.5px;cursor:pointer;outline:none;font-family:inherit}
+  .res-sel:focus{border-color:var(--accent)}
+
+  footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:30px}
+  kbd{background:var(--card2);border:1px solid var(--border);border-bottom-width:2px;border-radius:6px;padding:1px 6px;font-size:11px;font-family:inherit}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">🎞️</div>
+    <div>
+      <h1>Contador de Sequência</h1>
+      <p>Conte as fotos de uma sequência e veja a duração a <b id="hdrFps">12</b> fps</p>
+    </div>
+    <div class="encoder-badge" id="encoderBadge">Detectando encoder…</div>
+  </header>
+
+  <div class="grid">
+    <!-- COLUNA ESQUERDA -->
+    <div>
+      <div class="card">
+        <h2>1 · Velocidade da sequência</h2>
+        <div class="fps-row">
+          <div class="fps-box">
+            <label for="fps">fps</label>
+            <input type="number" id="fps" value="12" min="1" max="120" step="1">
+          </div>
+          <div class="chips" id="chips">
+            <span class="chip" data-fps="8">8</span>
+            <span class="chip active" data-fps="12">12</span>
+            <span class="chip" data-fps="24">24</span>
+            <span class="chip" data-fps="30">30</span>
+            <span class="chip" data-fps="60">60</span>
+          </div>
+        </div>
+
+        <div class="drop" id="drop">
+          <div class="big">📷</div>
+          <div class="t">Arraste as fotos aqui</div>
+          <div class="s">ou selecione vários arquivos de imagem da sua sequência</div>
+          <button id="pick">Selecionar fotos</button>
+          <input type="file" id="file" accept="image/*" multiple hidden>
+        </div>
+
+        <div class="stats">
+          <div class="stat accent">
+            <div class="v" id="sPhotos">0</div>
+            <div class="k">fotos na sequência</div>
+          </div>
+          <div class="stat blue">
+            <div class="v"><span id="sDur">0,00</span><small>s</small></div>
+            <div class="k">duração do vídeo</div>
+          </div>
+          <div class="stat">
+            <div class="v" id="sFull">0</div>
+            <div class="k">segundos completos</div>
+          </div>
+          <div class="stat">
+            <div class="v" id="sRem">0</div>
+            <div class="k" id="sRemK">quadros sobrando</div>
+          </div>
+        </div>
+
+        <div class="hint">A <b id="hintFps">12</b> fps, cada <b id="hintFps2">12</b> fotos formam <b>1 segundo</b> de vídeo. <span id="clearWrap" style="display:none">· <a href="#" id="clear" style="color:var(--accent2)">limpar fotos</a></span></div>
+      </div>
+    </div>
+
+    <!-- COLUNA DIREITA -->
+    <div>
+      <div class="card">
+        <h2>2 · Reprodução quadro a quadro</h2>
+        <div class="stage" id="stage">
+          <div class="empty" id="stageEmpty">Adicione fotos para reproduzir a sequência e contar os quadros em tempo real.</div>
+          <img id="frame" alt="quadro atual">
+          <div class="badge" id="badgeFrame" style="display:none">
+            <span id="curFrame">0</span><span class="sep">/</span><span id="totFrame">0</span>
+          </div>
+          <div class="badge time" id="badgeTime" style="display:none"><span id="curTime">0,00</span> s</div>
+        </div>
+
+        <input type="range" class="scrub" id="scrub" min="0" max="0" value="0" disabled>
+
+        <div class="controls">
+          <button class="btn" id="reset" title="Início (←)">⏮</button>
+          <button class="btn play" id="play" title="Reproduzir / Pausar (espaço)">▶</button>
+          <button class="btn" id="step" title="Próximo quadro (→)">⏭</button>
+          <button class="btn on" id="loop" title="Repetir">🔁</button>
+          <div class="ctrl-spacer"></div>
+          <div class="now"><span id="nowFps">12</span> <span>fps</span></div>
+        </div>
+
+        <div class="opt-row">
+          <span class="opt-lab">Ajuste</span>
+          <div class="seg" id="fitSeg">
+            <button class="seg-btn active" data-fit="cover">Preencher</button>
+            <button class="seg-btn" data-fit="contain">Encaixar</button>
+          </div>
+        </div>
+        <div class="opt-row">
+          <span class="opt-lab">Resolução</span>
+          <select id="res" class="res-sel">
+            <option value="720">720 × 1080 · HD</option>
+            <option value="1080" selected>1080 × 1620 · Full HD</option>
+            <option value="1440">1440 × 2160 · 2K</option>
+          </select>
+        </div>
+
+        <button class="save-btn" id="save" disabled>⬇ Salvar vídeo (2:3)</button>
+        <div class="progress-wrap" id="progressWrap">
+          <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressFill" style="width:0%"></div></div>
+        </div>
+        <div class="save-status" id="saveStatus"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Atalhos: <kbd>espaço</kbd> reproduzir/pausar · <kbd>←</kbd> <kbd>→</kbd> navegar quadros · exportação via FFmpeg com hardware encoding.
+  </footer>
+</div>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const nf = (n, d=2) => n.toLocaleString('pt-BR', {minimumFractionDigits:d, maximumFractionDigits:d});
+
+  let images = [];        // { url, path, name }
+  let fps = 12;
+  let cur = 0;
+  let playing = false;
+  let looping = true;
+  let raf = null, lastTs = 0, acc = 0;
+  let fitMode = 'cover';
+  let outW = 1080;
+  let detectedEncoder = null;
+
+  // ---------- Detectar encoder ----------
+  (async () => {
+    const badge = $('#encoderBadge');
+    try {
+      detectedEncoder = await window.electronAPI.detectEncoder();
+      const labels = {
+        h264_videotoolbox: '⚡ VideoToolbox (Apple Silicon)',
+        h264_nvenc:        '⚡ NVENC (NVIDIA GPU)',
+        libx264:           '🖥 libx264 (software)',
+      };
+      const isHW = detectedEncoder !== 'libx264';
+      badge.textContent = labels[detectedEncoder] || detectedEncoder;
+      badge.className = 'encoder-badge ' + (isHW ? 'hw' : 'sw');
+    } catch(e) {
+      badge.textContent = 'FFmpeg não encontrado';
+      badge.className = 'encoder-badge sw';
+    }
+  })();
+
+  // ---------- FPS ----------
+  const fpsInput = $('#fps');
+  function setFps(v){
+    v = Math.max(1, Math.min(120, Math.round(v||1)));
+    fps = v;
+    fpsInput.value = v;
+    $('#hdrFps').textContent = v;
+    $('#hintFps').textContent = v;
+    $('#hintFps2').textContent = v;
+    $('#nowFps').textContent = v;
+    document.querySelectorAll('#chips .chip').forEach(c =>
+      c.classList.toggle('active', Number(c.dataset.fps) === v));
+    updateStats(); render();
+  }
+  fpsInput.addEventListener('input', () => setFps(Number(fpsInput.value)));
+  $('#chips').addEventListener('click', e => {
+    if (e.target.dataset.fps) setFps(Number(e.target.dataset.fps));
+  });
+
+  // ---------- Carregar arquivos ----------
+  const fileInput = $('#file'), drop = $('#drop');
+  $('#pick').addEventListener('click', e => { e.stopPropagation(); fileInput.click(); });
+  drop.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => { addFiles(fileInput.files); fileInput.value=''; });
+
+  ['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => {
+    e.preventDefault(); drop.classList.add('over');
+  }));
+  ['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => {
+    e.preventDefault(); drop.classList.remove('over');
+  }));
+  drop.addEventListener('drop', e => { if (e.dataTransfer) addFiles(e.dataTransfer.files); });
+
+  function addFiles(list){
+    const files = [...list].filter(f => f.type.startsWith('image/'));
+    if (!files.length) return;
+    const added = files.map(f => ({
+      url: URL.createObjectURL(f),
+      // Pega o caminho real no disco (necessário para o FFmpeg)
+      path: window.electronAPI.getPathForFile(f),
+      name: f.name,
+    }));
+    added.forEach(im => { const i = new Image(); i.src = im.url; });
+    images = images.concat(added);
+    images.sort((a,b) => a.name.localeCompare(b.name, undefined, {numeric:true, sensitivity:'base'}));
+    pause();
+    cur = 0;
+    updateUI(); updateStats(); render();
+  }
+
+  $('#clear').addEventListener('click', e => {
+    e.preventDefault();
+    images.forEach(im => URL.revokeObjectURL(im.url));
+    images = []; cur = 0; pause();
+    updateUI(); updateStats(); render();
+  });
+
+  // ---------- Stats ----------
+  function updateStats(){
+    const n = images.length;
+    $('#sPhotos').textContent = n.toLocaleString('pt-BR');
+    $('#sDur').textContent = nf(n / fps);
+    $('#sFull').textContent = Math.floor(n / fps);
+    const rem = n % fps;
+    $('#sRem').textContent = rem;
+    $('#sRemK').textContent = rem === 1 ? 'quadro sobrando' : 'quadros sobrando';
+    $('#clearWrap').style.display = n ? '' : 'none';
+  }
+
+  // ---------- Player ----------
+  const frameEl = $('#frame'), stageEmpty = $('#stageEmpty'),
+        badgeFrame = $('#badgeFrame'), badgeTime = $('#badgeTime'),
+        scrub = $('#scrub'), playBtn = $('#play'), loopBtn = $('#loop');
+
+  let exporting = false;
+  function updateUI(){
+    const has = images.length > 0;
+    frameEl.style.display = has ? 'block' : 'none';
+    stageEmpty.style.display = has ? 'none' : 'block';
+    badgeFrame.style.display = has ? 'block' : 'none';
+    badgeTime.style.display = has ? 'block' : 'none';
+    scrub.disabled = !has;
+    scrub.max = Math.max(0, images.length - 1);
+    if (!exporting) saveBtn.disabled = !has;
+  }
+
+  function render(){
+    const n = images.length;
+    if (n === 0){ scrub.value = 0; return; }
+    cur = Math.max(0, Math.min(n - 1, cur));
+    frameEl.src = images[cur].url;
+    $('#curFrame').textContent = cur + 1;
+    $('#totFrame').textContent = n;
+    $('#curTime').textContent = nf((cur + 1) / fps);
+    scrub.max = n - 1;
+    scrub.value = cur;
+  }
+
+  function play(){
+    if (!images.length) return;
+    if (cur >= images.length - 1) cur = 0;
+    playing = true; playBtn.textContent = '⏸';
+    lastTs = 0; acc = 0;
+    raf = requestAnimationFrame(animLoop);
+  }
+  function pause(){
+    playing = false; playBtn.textContent = '▶';
+    if (raf) cancelAnimationFrame(raf), raf = null;
+  }
+  function toggle(){ playing ? pause() : play(); }
+
+  function animLoop(ts){
+    if (!playing) return;
+    if (!lastTs) lastTs = ts;
+    acc += ts - lastTs;
+    lastTs = ts;
+    const interval = 1000 / fps;
+    let advanced = false;
+    while (acc >= interval){
+      acc -= interval;
+      if (cur >= images.length - 1){
+        if (looping){ cur = 0; }
+        else { pause(); advanced = true; break; }
+      } else { cur++; }
+      advanced = true;
+    }
+    if (advanced) render();
+    if (playing) raf = requestAnimationFrame(animLoop);
+  }
+
+  playBtn.addEventListener('click', toggle);
+  $('#reset').addEventListener('click', () => { pause(); cur = 0; render(); });
+  $('#step').addEventListener('click', () => {
+    pause();
+    if (images.length){ cur = (cur + 1) % images.length; render(); }
+  });
+  loopBtn.addEventListener('click', () => {
+    looping = !looping;
+    loopBtn.classList.toggle('on', looping);
+    loopBtn.style.opacity = looping ? '1' : '.5';
+  });
+  scrub.addEventListener('input', () => { pause(); cur = Number(scrub.value); render(); });
+
+  // ---------- Teclado ----------
+  document.addEventListener('keydown', e => {
+    if (['INPUT','TEXTAREA'].includes(e.target.tagName)) return;
+    if (e.code === 'Space'){ e.preventDefault(); toggle(); }
+    else if (e.code === 'ArrowRight'){ pause(); if(images.length){ cur=(cur+1)%images.length; render(); } }
+    else if (e.code === 'ArrowLeft'){ pause(); if(images.length){ cur=(cur-1+images.length)%images.length; render(); } }
+  });
+
+  // ---------- Exportar via FFmpeg ----------
+  const saveBtn = $('#save'), saveStatus = $('#saveStatus');
+  const progressWrap = $('#progressWrap'), progressFill = $('#progressFill');
+
+  // Recebe progresso em tempo real do processo ffmpeg
+  window.electronAPI.onExportProgress(({ pct, frame, encoder }) => {
+    progressFill.style.width = pct + '%';
+    saveStatus.textContent = `Codificando (${encoder})… ${pct}% · quadro ${frame}/${images.length}`;
+  });
+
+  async function exportVideo(){
+    if (exporting || !images.length) return;
+
+    // Verifica se todos os arquivos têm caminhos reais (necessário para FFmpeg)
+    const missingPaths = images.filter(im => !im.path);
+    if (missingPaths.length) {
+      saveStatus.textContent = '⚠ Não foi possível obter o caminho dos arquivos.';
+      return;
+    }
+
+    exporting = true; pause();
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Exportando…';
+    progressWrap.classList.add('visible');
+    progressFill.style.width = '0%';
+    saveStatus.textContent = 'Iniciando FFmpeg…';
+
+    const result = await window.electronAPI.exportVideo({
+      imagePaths: images.map(im => im.path),
+      fps,
+      width: outW,
+      fitMode,
+    });
+
+    exporting = false;
+    saveBtn.disabled = false;
+    saveBtn.textContent = '⬇ Salvar vídeo (2:3)';
+    progressWrap.classList.remove('visible');
+    progressFill.style.width = '0%';
+
+    if (result.canceled) {
+      saveStatus.textContent = 'Exportação cancelada.';
+    } else if (result.success) {
+      const encoderLabel = {
+        h264_videotoolbox: 'VideoToolbox',
+        h264_nvenc: 'NVENC',
+        libx264: 'libx264',
+      }[result.encoder] || result.encoder;
+      saveStatus.textContent = `✓ Salvo com ${encoderLabel} · ${images.length} fotos · ${nf(images.length / fps)} s`;
+    } else {
+      saveStatus.textContent = '⚠ Erro ao exportar. Verifique se o FFmpeg está funcional.';
+      console.error(result.error);
+    }
+  }
+  saveBtn.addEventListener('click', exportVideo);
+
+  // ---------- Opções de saída ----------
+  function applyFit(){ frameEl.style.objectFit = fitMode; }
+  $('#fitSeg').addEventListener('click', e => {
+    const b = e.target.closest('.seg-btn');
+    if (!b) return;
+    fitMode = b.dataset.fit;
+    document.querySelectorAll('#fitSeg .seg-btn').forEach(x => x.classList.toggle('active', x === b));
+    applyFit();
+  });
+  $('#res').addEventListener('change', e => { outW = Number(e.target.value) || 1080; });
+
+  // ---------- Init ----------
+  setFps(12);
+  updateUI();
+  applyFit();
+})();
+</script>
+</body>
+</html>

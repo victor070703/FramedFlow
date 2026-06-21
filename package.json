@@ -1,0 +1,61 @@
+{
+  "name": "frameflow",
+  "version": "1.0.0",
+  "description": "Contador de Sequência · Exporta vídeo com hardware encoding",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "author": "Victor Fernandez",
+  "dependencies": {
+    "ffmpeg-static": "^5.2.0"
+  },
+  "devDependencies": {
+    "electron": "^32.3.3",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.victor.frameflow",
+    "productName": "Frameflow",
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "node_modules/**/*"
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.video"
+    },
+    "dmg": {
+      "title": "Frameflow",
+      "contents": [
+        {
+          "x": 140,
+          "y": 180,
+          "type": "file"
+        },
+        {
+          "x": 400,
+          "y": 180,
+          "type": "link",
+          "path": "/Applications"
+        },
+        {
+          "x": 270,
+          "y": 320,
+          "type": "file",
+          "path": "build-extra/comando de instalação.txt"
+        }
+      ]
+    }
+  }
+}

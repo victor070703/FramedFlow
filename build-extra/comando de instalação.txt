@@ -1,0 +1,2 @@
+xattr -cr /Applications/Frameflow.app
+ln -s "/Applications/Frameflow.app" "$HOME/Desktop/Frameflow"
